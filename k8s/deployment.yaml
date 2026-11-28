@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devpath
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: devpath }
+  template:
+    metadata:
+      labels: { app: devpath }
+    spec:
+      containers:
+        - name: devpath
+          image: devpath:latest
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8081 }]
+          env:
+            - name: DB_URL
+              value: jdbc:mysql://mysql:3306/devpath?useSSL=true&serverTimezone=UTC
+            - name: DB_USERNAME
+              valueFrom: { secretKeyRef: { name: devpath-db, key: username } }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: devpath-db, key: password } }
+            # Create this secret before deploying; do not put runner credentials in this manifest.
+            - name: JUDGE0_BASE_URL
+              valueFrom: { secretKeyRef: { name: devpath-runner, key: base-url } }
+            - name: JUDGE0_AUTH_TOKEN
+              valueFrom: { secretKeyRef: { name: devpath-runner, key: auth-token } }
+          readinessProbe:
+            httpGet: { path: /, port: 8081 }
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: 1000m, memory: 768Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: devpath
+spec:
+  selector: { app: devpath }
+  ports: [{ port: 80, targetPort: 8081 }]
+  type: ClusterIP
